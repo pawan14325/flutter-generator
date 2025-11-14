@@ -238,7 +238,7 @@ echo "📦 Getting dependencies..."
 flutter clean
 flutter pub get
 
-# Verify build files are generated
+# Verify build files are generated (CRITICAL FIX)
 if [ ! -d "android/app/src/main/java/io/flutter/plugins" ]; then
     echo "🔨 Regenerating build files..."
     flutter pub get
