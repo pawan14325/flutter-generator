@@ -15,6 +15,12 @@ echo "🚀 Creating Flutter project: $PROJECT_NAME"
 
 # Create Flutter project
 flutter create "$PROJECT_NAME"
+
+if [ $? -ne 0 ]; then
+    echo "❌ Failed to create Flutter project"
+    exit 1
+fi
+
 cd "$PROJECT_NAME" || exit
 
 echo "📁 Setting up project structure..."
@@ -31,6 +37,19 @@ mkdir -p lib/features/profile/{data,domain,presentation}
 mkdir -p lib/features/profile/presentation/{pages,widgets}
 mkdir -p lib/shared/{widgets,models,services}
 mkdir -p assets/{images,icons,fonts}
+
+# Fix Android directory permissions (CRITICAL FIX)
+echo "🔧 Fixing Android build configuration..."
+if [ -d "android" ]; then
+    chmod -R 755 android
+    mkdir -p android/app/src/main/java/io/flutter/plugins
+    chmod -R 755 android/app/src/main/java
+fi
+
+# Fix iOS directory permissions if exists
+if [ -d "ios" ]; then
+    chmod -R 755 ios
+fi
 
 # Create main.dart
 cat > lib/main.dart << 'EOF'
@@ -97,7 +116,7 @@ import '../../features/home/presentation/pages/home_page.dart';
 
 class AppRoutes {
   static const String home = '/';
-  
+
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
       case home:
@@ -120,7 +139,7 @@ cat > lib/core/constants/app_constants.dart << 'EOF'
 class AppConstants {
   static const String appName = 'Flutter App';
   static const String apiBaseUrl = 'https://api.example.com';
-  
+
   // Add your constants here
 }
 EOF
@@ -201,17 +220,43 @@ This project follows Clean Architecture with feature-based organization:
 EOF
 
 # Update pubspec.yaml with assets
-sed -i.bak '/flutter:/a\
+if [[ "$OSTYPE" == "darwin"* ]]; then
+    # macOS
+    sed -i '' '/flutter:/a\
 \  assets:\
 \    - assets/images/\
 \    - assets/icons/\
-\    - assets/fonts/' pubspec.yaml && rm pubspec.yaml.bak
+\    - assets/fonts/\
+' pubspec.yaml
+else
+    # Linux
+    sed -i '/flutter:/a\  assets:\n    - assets/images/\n    - assets/icons/\n    - assets/fonts/' pubspec.yaml
+fi
 
+# Clean and get dependencies
+echo "📦 Getting dependencies..."
+flutter clean
+flutter pub get
+
+# Verify build files are generated (CRITICAL FIX)
+if [ ! -d "android/app/src/main/java/io/flutter/plugins" ]; then
+    echo "🔨 Regenerating build files..."
+    flutter pub get
+    flutter build apk --debug || true
+fi
+
+echo ""
 echo "✅ Project structure created successfully!"
 echo ""
 echo "📋 Next steps:"
 echo "1. cd $PROJECT_NAME"
-echo "2. flutter pub get"
-echo "3. flutter run"
+echo "2. flutter clean (if you encounter build issues)"
+echo "3. flutter pub get"
+echo "4. flutter run"
 echo ""
 echo "📖 Check PROJECT_STRUCTURE.md for details about the architecture"
+echo ""
+echo "💡 Tip: If you get build errors, try:"
+echo "   - flutter clean && flutter pub get"
+echo "   - Delete android/build and ios/build folders"
+echo "   - flutter build apk --debug (for Android)"
